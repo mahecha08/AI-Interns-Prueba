@@ -9,11 +9,17 @@ import {
 } from "../availability/indicadores.ts";
 import { agruparPorIntervalo, filtrarPorFecha } from "../availability/intervalos.ts";
 import type { Punto } from "../availability/tipos.ts";
+import {
+  esFechaReal,
+  formatearFechaLarga,
+  formatearMomentoLargo,
+  type Periodo,
+} from "../fechas.ts";
 import type { DeclaracionHerramienta } from "./proveedor.ts";
 
 const fecha = (descripcion: string) => ({
   type: "string",
-  description: `${descripcion} Formato YYYY-MM-DD, hora de Colombia, inclusive. Opcional.`,
+  description: `${descripcion} Formato YYYY-MM-DD, hora de Colombia, inclusive. Opcional: sin desde ni hasta se usa el periodo del filtro del dashboard.`,
 });
 
 const RANGO = {
@@ -80,7 +86,11 @@ export interface RespuestaHerramienta {
   esError: boolean;
 }
 
-export type EjecutorHerramientas = (nombre: string, argumentos: unknown) => RespuestaHerramienta;
+export type EjecutorHerramientas = (
+  nombre: string,
+  argumentos: unknown,
+  periodo?: Periodo,
+) => RespuestaHerramienta;
 
 class ArgumentoInvalido extends Error {}
 
@@ -89,11 +99,7 @@ type Argumentos = Record<string, unknown>;
 function leerFecha(argumentos: Argumentos, clave: string): string | undefined {
   const valor = argumentos[clave];
   if (valor === undefined || valor === null) return undefined;
-  if (typeof valor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(valor)) {
-    const control = new Date(`${valor}T00:00:00Z`);
-    // Date desborda fechas imposibles (30 de febrero).
-    if (!Number.isNaN(control.getTime()) && control.toISOString().startsWith(valor)) return valor;
-  }
+  if (esFechaReal(valor)) return valor;
   throw new ArgumentoInvalido(`"${clave}" debe ser una fecha real en formato YYYY-MM-DD.`);
 }
 
@@ -118,7 +124,10 @@ function leerNumero(
 
 const redondear = (valor: number) => Math.round(valor * 100) / 100;
 
-const extremo = ({ valor, inicio }: Extremo) => ({ valor, intervaloDe5MinDesde: inicio });
+const extremo = ({ valor, inicio }: Extremo) => ({
+  valor,
+  intervaloDe5MinDesde: formatearMomentoLargo(inicio),
+});
 
 function leerBooleano(argumentos: Argumentos, clave: string): boolean {
   const valor = argumentos[clave];
@@ -136,7 +145,7 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
   const intervalos = agruparPorIntervalo(puntos);
   const todosLosHuecos = detectarHuecos(puntos);
 
-  function calcular(nombre: string, argumentos: Argumentos): unknown {
+  function calcular(nombre: string, argumentos: Argumentos, periodo?: Periodo): unknown {
     const declaracion = DECLARACIONES.find((d) => d.nombre === nombre);
     if (!declaracion) throw new ArgumentoInvalido("Herramienta desconocida.");
 
@@ -145,8 +154,10 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
       throw new ArgumentoInvalido(`Solo se admiten los argumentos: ${permitidos.join(", ")}.`);
     }
 
-    const desde = leerFecha(argumentos, "desde");
-    const hasta = leerFecha(argumentos, "hasta");
+    let desde = leerFecha(argumentos, "desde");
+    let hasta = leerFecha(argumentos, "hasta");
+    // El filtro solo aplica sin fechas explícitas: mezclar ambos podría invertir el rango.
+    if (!desde && !hasta) ({ desde, hasta } = periodo ?? {});
     if (desde && hasta && desde > hasta) {
       throw new ArgumentoInvalido('"desde" no puede ser posterior a "hasta".');
     }
@@ -174,8 +185,8 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
           .sort((a, b) => b.segundos - a.segundos)
           .slice(0, limite)
           .map((h) => ({
-            ultimoDatoAntes: h.desde,
-            primerDatoDespues: h.hasta,
+            ultimoDatoAntes: formatearMomentoLargo(h.desde),
+            primerDatoDespues: formatearMomentoLargo(h.hasta),
             minutos: redondear(h.segundos / 60),
           })),
       };
@@ -194,8 +205,8 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
       return {
         total: caidas.length,
         caidas: caidas.slice(0, limite).map((c) => ({
-          desde: c.desde,
-          hasta: c.hasta,
+          desde: formatearMomentoLargo(c.desde),
+          hasta: formatearMomentoLargo(c.hasta),
           promedioAnterior: redondear(c.promedioAnterior),
           promedioActual: redondear(c.promedioActual),
           porcentaje: redondear(c.porcentaje),
@@ -212,8 +223,8 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
         minimo: extremo(resumen.minimo),
         maximo: extremo(resumen.maximo),
         muestras: resumen.cantidad,
-        primerDia: filtrados[0].inicio.slice(0, 10),
-        ultimoDia: filtrados.at(-1)!.inicio.slice(0, 10),
+        primerDia: formatearFechaLarga(filtrados[0].inicio.slice(0, 10)),
+        ultimoDia: formatearFechaLarga(filtrados.at(-1)!.inicio.slice(0, 10)),
       };
     }
 
@@ -229,17 +240,21 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
     }
 
     return {
-      dias: promedioPorDia(filtrados).map((dia) => ({ ...dia, promedio: redondear(dia.promedio) })),
+      dias: promedioPorDia(filtrados).map((dia) => ({
+        ...dia,
+        fecha: formatearFechaLarga(dia.fecha),
+        promedio: redondear(dia.promedio),
+      })),
     };
   }
 
-  return (nombre, argumentos) => {
+  return (nombre, argumentos, periodo) => {
     try {
       const objeto = argumentos ?? {};
       if (typeof objeto !== "object" || Array.isArray(objeto)) {
         throw new ArgumentoInvalido("Los argumentos deben ser un objeto.");
       }
-      return { resultado: calcular(nombre, objeto as Argumentos), esError: false };
+      return { resultado: calcular(nombre, objeto as Argumentos, periodo), esError: false };
     } catch (error) {
       // El modelo recibe el motivo para poder corregir la llamada.
       if (error instanceof ArgumentoInvalido) {

@@ -31,12 +31,28 @@ describe("responder", () => {
     const ejecutar = vi.fn(() => ({ resultado: { maximo: 5 }, esError: false }));
 
     await expect(responder(entrada, falso.proveedor, ejecutar)).resolves.toBe("El máximo es 5.");
-    expect(ejecutar).toHaveBeenCalledWith("resumen_rango", {});
+    expect(ejecutar).toHaveBeenCalledWith("resumen_rango", {}, undefined);
     expect(falso.enviados[1]).toEqual([
       { id: "1", nombre: "resumen_rango", resultado: { maximo: 5 }, esError: false },
     ]);
     expect(falso.solicitud().instruccion).toContain("no está confirmada");
     expect(falso.solicitud().herramientas).toHaveLength(5);
+  });
+
+  it("explica el periodo del filtro y lo pasa a las herramientas", async () => {
+    const falso = proveedorFalso([
+      { texto: "", llamadas: [llamada] },
+      { texto: "listo", llamadas: [] },
+    ]);
+    const ejecutar = vi.fn(() => ({ resultado: {}, esError: false }));
+    const periodo = { desde: "2026-02-02", hasta: "2026-02-03" };
+
+    await responder({ ...entrada, periodo }, falso.proveedor, ejecutar);
+    expect(ejecutar).toHaveBeenCalledWith("resumen_rango", {}, periodo);
+    const { instruccion } = falso.solicitud();
+    expect(instruccion).toContain("del lunes 2 de febrero al martes 3 de febrero");
+    expect(instruccion).toContain("todo el periodo");
+    expect(instruccion).toContain("no muestres fechas en formato ISO");
   });
 
   it("se detiene al llegar al máximo de iteraciones", async () => {

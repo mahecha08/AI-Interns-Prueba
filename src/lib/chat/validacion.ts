@@ -1,4 +1,5 @@
 // Límites compartidos por la ruta y la ventana de chat: protegen la cuota gratuita.
+import { esFechaReal, type Periodo } from "../fechas.ts";
 import type { MensajeChat } from "./proveedor.ts";
 
 export const MAX_PREGUNTA = 500;
@@ -7,7 +8,7 @@ export const MAX_HISTORIAL = 10;
 export const MAX_MENSAJE = 4000;
 
 export type Validacion =
-  | { ok: true; pregunta: string; historial: MensajeChat[] }
+  | { ok: true; pregunta: string; historial: MensajeChat[]; periodo?: Periodo }
   | { ok: false; error: string };
 
 export function validarEntrada(cuerpo: unknown): Validacion {
@@ -15,7 +16,7 @@ export function validarEntrada(cuerpo: unknown): Validacion {
   if (typeof cuerpo !== "object" || cuerpo === null || Array.isArray(cuerpo)) {
     return fallo("La petición no es válida.");
   }
-  const { pregunta, historial = [] } = cuerpo as Record<string, unknown>;
+  const { pregunta, historial = [], desde, hasta } = cuerpo as Record<string, unknown>;
 
   if (typeof pregunta !== "string" || !pregunta.trim()) return fallo("Escribe una pregunta.");
   if (pregunta.length > MAX_PREGUNTA) {
@@ -35,5 +36,11 @@ export function validarEntrada(cuerpo: unknown): Validacion {
     mensajes.push({ rol, texto });
   }
 
-  return { ok: true, pregunta: pregunta.trim(), historial: mensajes };
+  const entrada = { ok: true as const, pregunta: pregunta.trim(), historial: mensajes };
+  if (desde === undefined && hasta === undefined) return entrada;
+  if (!esFechaReal(desde) || !esFechaReal(hasta)) {
+    return fallo("El periodo debe tener «desde» y «hasta» como fechas reales YYYY-MM-DD.");
+  }
+  if (desde > hasta) return fallo("En el filtro, «Desde» no puede ser posterior a «Hasta».");
+  return { ...entrada, periodo: { desde, hasta } };
 }

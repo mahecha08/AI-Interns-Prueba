@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { leerRespuesta, SIN_CONEXION } from "../../lib/chat/respuesta.ts";
 import type { MensajeChat } from "../../lib/chat/proveedor.ts";
 import { MAX_HISTORIAL, MAX_MENSAJE, MAX_PREGUNTA } from "../../lib/chat/validacion.ts";
+import { describirPeriodo, type Periodo } from "../../lib/fechas.ts";
 
 const EJEMPLOS = [
   "¿Cuál fue el valor máximo y cuándo ocurrió?",
@@ -11,7 +13,17 @@ const EJEMPLOS = [
   "¿Qué periodos no tienen datos el 8 de febrero?",
 ];
 
-export function Chat() {
+export function Chat({
+  periodo,
+  visible,
+  campo,
+  onCerrar,
+}: {
+  periodo: Periodo;
+  visible: boolean;
+  campo: RefObject<HTMLInputElement | null>;
+  onCerrar: () => void;
+}) {
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
   const [pregunta, setPregunta] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -20,7 +32,7 @@ export function Chat() {
 
   useEffect(() => {
     lista.current?.scrollTo({ top: lista.current.scrollHeight });
-  }, [mensajes, cargando]);
+  }, [mensajes, cargando, visible]);
 
   async function enviar(texto: string) {
     const nueva = texto.trim();
@@ -33,26 +45,23 @@ export function Chat() {
     setPregunta("");
     setError(null);
     setCargando(true);
+    // Los botones de ejemplo se deshabilitan y perderían el foco.
+    campo.current?.focus();
 
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pregunta: nueva, historial }),
+        body: JSON.stringify({ pregunta: nueva, historial, ...periodo }),
       });
-      const datos: { respuesta?: string; error?: string } = await res.json();
-      const { respuesta } = datos;
-      if (!res.ok || !respuesta) throw new Error(datos.error);
+      const respuesta = await leerRespuesta(res);
       setMensajes((previos) => [...previos, { rol: "asistente", texto: respuesta }]);
     } catch (causa) {
       // La pregunta fallida sale del historial y vuelve a la caja para reintentar.
       setMensajes(mensajes);
       setPregunta(nueva);
       // Solo se muestran los mensajes del servidor; los del navegador no están en español.
-      setError(
-        (causa instanceof Error && causa.name === "Error" && causa.message) ||
-          "No se pudo conectar con el asistente. Inténtalo de nuevo.",
-      );
+      setError((causa instanceof Error && causa.name === "Error" && causa.message) || SIN_CONEXION);
     } finally {
       setCargando(false);
     }
@@ -66,11 +75,25 @@ export function Chat() {
   return (
     <section
       aria-labelledby="chat-titulo"
-      className="flex w-full flex-col gap-3 rounded-lg border border-foreground/15 p-4"
+      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
     >
-      <h2 id="chat-titulo" className="text-lg font-semibold">
-        Pregunta sobre los datos
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="chat-titulo" className="text-lg font-semibold">
+          Pregunta sobre los datos
+        </h2>
+        <button
+          type="button"
+          onClick={onCerrar}
+          className="rounded-lg border border-foreground/20 px-3 py-1 text-sm hover:bg-foreground/10"
+        >
+          Cerrar
+        </button>
+      </div>
+      <p className="text-sm text-foreground/70">
+        {periodo.desde > periodo.hasta
+          ? "El filtro no es válido: «Desde» es posterior a «Hasta»."
+          : `Periodo del filtro: ${describirPeriodo(periodo)}.`}
+      </p>
 
       <ul className="flex flex-wrap gap-2" aria-label="Preguntas de ejemplo">
         {EJEMPLOS.map((ejemplo) => (
@@ -93,7 +116,7 @@ export function Chat() {
         aria-live="polite"
         aria-label="Conversación"
         tabIndex={0}
-        className="flex max-h-96 flex-col gap-2 overflow-y-auto"
+        className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto"
       >
         {mensajes.map((mensaje, indice) => (
           // Texto plano: React lo escapa, nunca se interpreta HTML del modelo.
@@ -128,6 +151,7 @@ export function Chat() {
         </label>
         <input
           id="chat-pregunta"
+          ref={campo}
           value={pregunta}
           onChange={(evento) => setPregunta(evento.target.value)}
           maxLength={MAX_PREGUNTA}

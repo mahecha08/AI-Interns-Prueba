@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { detectarCaidas } from "../../lib/availability/caidas.ts";
 import { promedioPorDia, resumir } from "../../lib/availability/indicadores.ts";
 import { filtrarPorFecha } from "../../lib/availability/intervalos.ts";
@@ -15,7 +15,6 @@ import { Tarjetas } from "./Tarjetas";
 import {
   acotarRango,
   perfilDe24Horas,
-  rangoDeDatos,
   serieTemporal,
   type Rango,
 } from "./transformar.ts";
@@ -31,10 +30,17 @@ const GraficoPerfilHora = dynamic(
   { ssr: false, loading: cargando },
 );
 
-export function Dashboard({ intervalos }: { intervalos: Intervalo[] }) {
-  const limites = useMemo(() => rangoDeDatos(intervalos), [intervalos]);
-  const [rango, setRango] = useState<Rango>(limites);
-
+export function Dashboard({
+  intervalos,
+  limites,
+  rango,
+  onCambiar,
+}: {
+  intervalos: Intervalo[];
+  limites: Rango;
+  rango: Rango;
+  onCambiar: (rango: Rango) => void;
+}) {
   const vista = useMemo(() => {
     const { desde, hasta } = acotarRango(rango, limites);
     const filtrados = filtrarPorFecha(intervalos, desde, hasta);
@@ -54,10 +60,10 @@ export function Dashboard({ intervalos }: { intervalos: Intervalo[] }) {
       <FiltroFechas
         rango={rango}
         limites={limites}
-        onCambiar={setRango}
+        onCambiar={onCambiar}
         // Al salir del campo se muestra el valor realmente aplicado.
-        onConfirmar={() => setRango((actual) => acotarRango(actual, limites))}
-        onRestablecer={() => setRango(limites)}
+        onConfirmar={() => onCambiar(acotarRango(rango, limites))}
+        onRestablecer={() => onCambiar(limites)}
       />
       <Notas />
       {vista ? (

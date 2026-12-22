@@ -36,6 +36,15 @@ describe("POST /api/chat", () => {
     expect((await pedir("a".repeat(100_001))).status).toBe(413);
   });
 
+  it("acepta el periodo y rechaza uno no válido con 400", async () => {
+    proveedorQue(async () => ({ texto: "Hola", llamadas: [] }));
+    const con = (desde: string, hasta: string) =>
+      pedir(JSON.stringify({ pregunta: "¿Máximo?", desde, hasta }));
+    expect((await con("2026-02-01", "2026-02-02")).status).toBe(200);
+    expect((await con("2026-02-03", "2026-02-01")).status).toBe(400);
+    expect((await con("ayer", "2026-02-01")).status).toBe(400);
+  });
+
   it("avisa si falta la clave", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     const res = await pedir(pregunta);

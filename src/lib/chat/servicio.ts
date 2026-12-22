@@ -1,3 +1,4 @@
+import { describirPeriodo, type Periodo } from "../fechas.ts";
 import { DECLARACIONES, type EjecutorHerramientas } from "./herramientas.ts";
 import {
   ErrorProveedor,
@@ -13,7 +14,8 @@ export const INSTRUCCION = `Eres el asistente de un dashboard sobre la métrica 
 Reglas:
 - Responde solo preguntas sobre estos datos. Si te preguntan otra cosa, dilo y propón una pregunta sobre los datos.
 - Toda cifra debe salir de una herramienta. Nunca inventes, estimes ni calcules de memoria.
-- Los datos van del 2026-02-01 06:11 al 2026-02-11 15:00, hora de Colombia (GMT-5). Fuera de ese rango no hay datos.
+- Los datos van del domingo 1 de febrero, 06:11, al miércoles 11 de febrero, 15:00, de 2026, hora de Colombia (GMT-5). Fuera de ese rango no hay datos.
+- Las herramientas entregan las fechas escritas en español: úsalas tal cual y no muestres fechas en formato ISO. El formato YYYY-MM-DD es solo para los argumentos.
 - Es una métrica agregada: no hay datos por tienda ni el estado de tiendas individuales.
 - La unidad de la métrica no está confirmada: no afirmes que los valores son cantidades de tiendas ni les pongas otra unidad.
 - Los huecos son falta de datos, nunca cero tiendas ni una caída.
@@ -33,6 +35,14 @@ export const RESPUESTA_AGOTADA =
 export interface Entrada {
   pregunta: string;
   historial: MensajeChat[];
+  /** Filtro de fechas activo en el dashboard. */
+  periodo?: Periodo;
+}
+
+function instruccionPara(periodo?: Periodo): string {
+  if (!periodo) return INSTRUCCION;
+  return `${INSTRUCCION}
+- El dashboard está filtrado ${periodo.desde === periodo.hasta ? "al " : ""}${describirPeriodo(periodo)} (${periodo.desde} a ${periodo.hasta}). Si la pregunta no indica fechas, no pases desde ni hasta: las herramientas usan ese periodo; menciónalo en la respuesta. Si el usuario pide otra fecha o todo el periodo, pasa desde y hasta explícitas (todo el periodo: 2026-02-01 a 2026-02-11).`;
 }
 
 async function enviarConPlazo(
@@ -53,13 +63,13 @@ async function enviarConPlazo(
 }
 
 export async function responder(
-  { pregunta, historial }: Entrada,
+  { pregunta, historial, periodo }: Entrada,
   proveedor: Proveedor,
   ejecutar: EjecutorHerramientas,
 ): Promise<string> {
   const limite = Date.now() + PLAZO_TOTAL_MS;
   const conversacion = proveedor.iniciar({
-    instruccion: INSTRUCCION,
+    instruccion: instruccionPara(periodo),
     historial,
     pregunta,
     herramientas: DECLARACIONES,
@@ -75,7 +85,7 @@ export async function responder(
       id,
       nombre,
       ...(indice < MAX_LLAMADAS_POR_TURNO
-        ? ejecutar(nombre, argumentos)
+        ? ejecutar(nombre, argumentos, periodo)
         : { resultado: { error: "Demasiadas llamadas a la vez." }, esError: true }),
     }));
   }

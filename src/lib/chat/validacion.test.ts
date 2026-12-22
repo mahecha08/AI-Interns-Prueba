@@ -11,7 +11,22 @@ describe("validarEntrada", () => {
     });
   });
 
+  it("acepta el periodo del filtro", () => {
+    expect(validarEntrada({ pregunta: "a", desde: "2026-02-02", hasta: "2026-02-02" })).toEqual({
+      ok: true,
+      pregunta: "a",
+      historial: [],
+      periodo: { desde: "2026-02-02", hasta: "2026-02-02" },
+    });
+  });
+
   it.each([
+    ["solo desde", { pregunta: "a", desde: "2026-02-01" }],
+    ["solo hasta", { pregunta: "a", hasta: "2026-02-01" }],
+    ["fecha imposible", { pregunta: "a", desde: "2026-02-30", hasta: "2026-03-01" }],
+    ["otro formato", { pregunta: "a", desde: "01/02/2026", hasta: "2026-02-03" }],
+    ["fecha no textual", { pregunta: "a", desde: 20260201, hasta: "2026-02-03" }],
+    ["desde posterior a hasta", { pregunta: "a", desde: "2026-02-03", hasta: "2026-02-01" }],
     ["sin cuerpo", null],
     ["pregunta vacía", { pregunta: "  " }],
     ["pregunta larga", { pregunta: "a".repeat(501) }],

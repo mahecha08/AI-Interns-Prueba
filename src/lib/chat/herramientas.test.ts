@@ -21,11 +21,11 @@ describe("crearEjecutor", () => {
       esError: false,
       resultado: {
         promedio: 833333.33,
-        minimo: { valor: 500_000, intervaloDe5MinDesde: "2026-02-01T10:05:00-05:00" },
-        maximo: { valor: 1_000_000, intervaloDe5MinDesde: "2026-02-01T10:00:00-05:00" },
+        minimo: { valor: 500_000, intervaloDe5MinDesde: "domingo 1 de febrero, 10:05" },
+        maximo: { valor: 1_000_000, intervaloDe5MinDesde: "domingo 1 de febrero, 10:00" },
         muestras: 3,
-        primerDia: "2026-02-01",
-        ultimoDia: "2026-02-01",
+        primerDia: "domingo 1 de febrero",
+        ultimoDia: "domingo 1 de febrero",
       },
     });
   });
@@ -38,7 +38,7 @@ describe("crearEjecutor", () => {
       ],
     });
     expect(ejecutar("promedio_por_dia", { desde: "2026-02-02" }).resultado).toEqual({
-      dias: [{ fecha: "2026-02-02", promedio: 800_000, minimo: 800_000, maximo: 800_000 }],
+      dias: [{ fecha: "lunes 2 de febrero", promedio: 800_000, minimo: 800_000, maximo: 800_000 }],
     });
   });
 
@@ -49,7 +49,7 @@ describe("crearEjecutor", () => {
     });
     expect(ejecutar("huecos", { limite: 1, desde: "2026-02-02" }).resultado).toMatchObject({
       totalHuecos: 1,
-      huecos: [{ ultimoDatoAntes: "2026-02-01T10:05:00-05:00" }],
+      huecos: [{ ultimoDatoAntes: "domingo 1 de febrero, 10:05" }],
     });
   });
 
@@ -68,6 +68,26 @@ describe("crearEjecutor", () => {
       conCierre("mayores_caidas", { excluirCierreNocturno: true, limite: 1 }).resultado,
     ).toMatchObject({ total: 1, caidas: [{ porcentaje: 20, cierreNocturno: false }] });
     expect(conCierre("mayores_caidas", { excluirCierreNocturno: "si" }).esError).toBe(true);
+  });
+
+  it("usa el periodo del filtro solo si el modelo no indica fechas", () => {
+    const periodo = { desde: "2026-02-02", hasta: "2026-02-02" };
+    expect(ejecutar("resumen_rango", {}, periodo).resultado).toMatchObject({ muestras: 1 });
+    expect(ejecutar("huecos", {}, periodo).resultado).toEqual(ejecutar("huecos", periodo).resultado);
+    // Con una sola fecha explícita no se mezcla con el filtro.
+    expect(ejecutar("resumen_rango", { hasta: "2026-02-01" }, periodo).resultado).toMatchObject({
+      muestras: 3,
+    });
+    expect(
+      ejecutar("resumen_rango", { desde: "2026-02-01", hasta: "2026-02-02" }, periodo).resultado,
+    ).toMatchObject({ muestras: 4 });
+  });
+
+  it("ninguna herramienta entrega fechas en formato ISO", () => {
+    const real = crearEjecutor(cargarPuntos());
+    for (const { nombre } of DECLARACIONES) {
+      expect(JSON.stringify(real(nombre, {}).resultado)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    }
   });
 
   it.each([{ desde: "2026-03-01" }, { hasta: "2026-01-31" }])(
