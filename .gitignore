@@ -31,3 +31,6 @@ Thumbs.db
 # Next.js y TypeScript
 *.tsbuildinfo
 .env*.local
+
+# CSV originales extraídos del zip
+data/raw/
