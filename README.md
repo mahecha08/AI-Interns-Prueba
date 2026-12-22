@@ -1,5 +1,7 @@
 # AI Interns Prueba: Dashboard de disponibilidad de tiendas
 
+**Sitio desplegado:** https://ai-interns-prueba-gamma.vercel.app/
+
 Aplicación web con dos partes:
 
 1. **Dashboard:** métricas, serie de tiempo, perfil por hora, promedio por día, mayores caídas y filtro por fecha.
