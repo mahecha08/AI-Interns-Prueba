@@ -8,6 +8,9 @@ AVAILABILITY-data*.csv
 # Configuración local de Claude Code y definiciones de agentes (no forman parte del entregable)
 .claude/
 
+# Herramientas locales de orquestación (no forman parte del entregable)
+.atl/
+
 # Dependencias y salida de compilación
 node_modules/
 .next/
