@@ -1,6 +1,12 @@
 import { detectarCaidas } from "../availability/caidas.ts";
+import { esCierreNocturno } from "../availability/cierre.ts";
 import { detectarHuecos } from "../availability/huecos.ts";
-import { perfilPorHora, promedioPorDia, resumir } from "../availability/indicadores.ts";
+import {
+  perfilPorHora,
+  promedioPorDia,
+  resumir,
+  type Extremo,
+} from "../availability/indicadores.ts";
 import { agruparPorIntervalo, filtrarPorFecha } from "../availability/intervalos.ts";
 import type { Punto } from "../availability/tipos.ts";
 import type { DeclaracionHerramienta } from "./proveedor.ts";
@@ -30,14 +36,21 @@ function declarar(
 export const DECLARACIONES: DeclaracionHerramienta[] = [
   declarar(
     "resumen_rango",
-    "Promedio, mínimo y máximo (con el momento en que ocurren) del rango de fechas.",
+    "Promedio, mínimo y máximo del rango de fechas. intervaloDe5MinDesde es el inicio del intervalo " +
+      "de 5 minutos que contiene el valor, no el instante exacto: di \"en el intervalo de 5 minutos " +
+      "que empieza a las...\".",
   ),
   declarar("perfil_por_hora", "Promedio de la métrica para cada hora del día en el rango."),
   declarar("promedio_por_dia", "Promedio, mínimo y máximo de cada día del rango."),
   declarar(
     "mayores_caidas",
-    "Mayores caídas porcentuales del promedio entre intervalos consecutivos de 5 minutos.",
+    "Mayores caídas porcentuales del promedio entre intervalos consecutivos de 5 minutos. " +
+      "cierreNocturno marca las de las 00:00 y 00:05: cierre nocturno con un intervalo incompleto.",
     {
+      excluirCierreNocturno: {
+        type: "boolean",
+        description: "Deja fuera las caídas del cierre nocturno (false por defecto).",
+      },
       limite: { type: "integer", minimum: 1, maximum: 10, description: "Cuántas (5 por defecto)." },
       umbral_porcentaje: {
         type: "number",
@@ -105,6 +118,17 @@ function leerNumero(
 
 const redondear = (valor: number) => Math.round(valor * 100) / 100;
 
+const extremo = ({ valor, inicio }: Extremo) => ({ valor, intervaloDe5MinDesde: inicio });
+
+function leerBooleano(argumentos: Argumentos, clave: string): boolean {
+  const valor = argumentos[clave];
+  if (valor === undefined || valor === null) return false;
+  if (typeof valor !== "boolean") {
+    throw new ArgumentoInvalido(`"${clave}" debe ser true o false.`);
+  }
+  return valor;
+}
+
 const SIN_DATOS = { sinDatos: true, mensaje: "No hay datos en ese rango de fechas." };
 
 /** Crea el ejecutor de herramientas sobre una serie de puntos ordenada por tiempo. */
@@ -130,6 +154,12 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
     if (nombre === "huecos") {
       const limite = leerNumero(argumentos, "limite", { minimo: 1, maximo: 20, entero: true }) ?? 10;
       const minutos = leerNumero(argumentos, "minimo_minutos", { minimo: 1, maximo: 1440 }) ?? 5;
+      // Fuera de los datos, "0 huecos" se leería como cobertura completa.
+      const primerDia = intervalos[0]?.inicio.slice(0, 10);
+      const ultimoDia = intervalos.at(-1)?.inicio.slice(0, 10);
+      if (!primerDia || !ultimoDia || (desde && desde > ultimoDia) || (hasta && hasta < primerDia)) {
+        return SIN_DATOS;
+      }
       const enRango = todosLosHuecos.filter(
         (hueco) =>
           hueco.segundos >= minutos * 60 &&
@@ -156,8 +186,11 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
     if (nombre === "mayores_caidas") {
       const limite = leerNumero(argumentos, "limite", { minimo: 1, maximo: 10, entero: true }) ?? 5;
       const umbral = leerNumero(argumentos, "umbral_porcentaje", { minimo: 0, maximo: 100 });
+      const excluir = leerBooleano(argumentos, "excluirCierreNocturno");
       if (filtrados.length === 0) return SIN_DATOS;
-      const caidas = detectarCaidas(filtrados, { umbralPorcentaje: umbral });
+      const caidas = detectarCaidas(filtrados, { umbralPorcentaje: umbral })
+        .map((c) => ({ ...c, cierreNocturno: esCierreNocturno(c.hasta) }))
+        .filter((c) => !excluir || !c.cierreNocturno);
       return {
         total: caidas.length,
         caidas: caidas.slice(0, limite).map((c) => ({
@@ -166,6 +199,7 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
           promedioAnterior: redondear(c.promedioAnterior),
           promedioActual: redondear(c.promedioActual),
           porcentaje: redondear(c.porcentaje),
+          cierreNocturno: c.cierreNocturno,
         })),
       };
     }
@@ -175,8 +209,8 @@ export function crearEjecutor(puntos: Punto[]): EjecutorHerramientas {
       if (!resumen) return SIN_DATOS;
       return {
         promedio: redondear(resumen.promedio),
-        minimo: resumen.minimo,
-        maximo: resumen.maximo,
+        minimo: extremo(resumen.minimo),
+        maximo: extremo(resumen.maximo),
         muestras: resumen.cantidad,
         primerDia: filtrados[0].inicio.slice(0, 10),
         ultimoDia: filtrados.at(-1)!.inicio.slice(0, 10),

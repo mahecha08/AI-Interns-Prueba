@@ -44,7 +44,7 @@ export function crearProveedorGemini({ apiKey, modelo, urlBase }: OpcionesGemini
       }));
 
       return {
-        async enviar(resultados = []) {
+        async enviar(resultados = [], tiempoMaximoMs = TIEMPO_MAXIMO_MS) {
           for (const { id, nombre, resultado, esError } of resultados) {
             pasos.push({
               type: "function_result",
@@ -65,7 +65,10 @@ export function crearProveedorGemini({ apiKey, modelo, urlBase }: OpcionesGemini
                 store: false,
               },
               // Sin reintentos: un 429 se informa de inmediato y no gasta más cuota.
-              { timeout_ms: TIEMPO_MAXIMO_MS, retries: { strategy: "none" } },
+              {
+                timeout_ms: Math.min(tiempoMaximoMs, TIEMPO_MAXIMO_MS),
+                retries: { strategy: "none" },
+              },
             );
             const nuevos = (interaccion.steps ?? []) as Interactions.Step[];
             // Los pasos se reenvían intactos: llevan las firmas de razonamiento.

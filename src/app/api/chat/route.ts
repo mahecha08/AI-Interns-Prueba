@@ -45,6 +45,9 @@ export async function POST(request: Request) {
     if (error instanceof ErrorProveedor && error.tipo === "cuota") {
       return fallo("Se agotó la cuota gratuita del asistente. Inténtalo de nuevo más tarde.", 429);
     }
+    if (error instanceof ErrorProveedor && error.tipo === "plazo") {
+      return fallo("El asistente tardó demasiado en responder. Prueba con una pregunta más concreta.", 504);
+    }
     return fallo("No se pudo obtener una respuesta. Inténtalo de nuevo.", 500);
   }
 }

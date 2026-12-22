@@ -71,6 +71,19 @@ describe("crearProveedorGemini", () => {
     });
   });
 
+  it("corta la llamada al pasar el tiempo que le queda", async () => {
+    const mudo = createServer(() => {});
+    await new Promise<void>((listo) => mudo.listen(0, "127.0.0.1", listo));
+    const url = `http://127.0.0.1:${(mudo.address() as AddressInfo).port}`;
+    const conversacion = crearProveedorGemini({ apiKey: "falsa", urlBase: url }).iniciar(solicitud);
+    try {
+      await expect(conversacion.enviar(undefined, 200)).rejects.toMatchObject({ tipo: "fallo" });
+    } finally {
+      mudo.closeAllConnections();
+      mudo.close();
+    }
+  }, 3_000);
+
   it.each([
     [429, "cuota"],
     [500, "fallo"],

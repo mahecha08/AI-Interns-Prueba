@@ -45,6 +45,7 @@ describe("POST /api/chat", () => {
 
   it.each([
     [new ErrorProveedor("cuota", 429), 429, "cuota"],
+    [new ErrorProveedor("plazo"), 504, "tardó demasiado"],
     [new Error("secreto clave-falsa"), 500, "No se pudo"],
   ])("traduce los fallos sin detalles internos", async (error, estado, texto) => {
     proveedorQue(async () => {

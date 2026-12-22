@@ -1,6 +1,6 @@
 import type { Caida } from "../../lib/availability/caidas.ts";
+import { esCierreNocturno } from "../../lib/availability/cierre.ts";
 import { formatearMomento, formatearNumero } from "./formato.ts";
-import { esCierreNocturno } from "./transformar.ts";
 
 export function TablaCaidas({ caidas }: { caidas: Caida[] }) {
   if (caidas.length === 0) {

@@ -42,19 +42,22 @@ export interface SolicitudConversacion {
  * de razonamiento) que hay que devolver intacto junto con los resultados.
  */
 export interface Conversacion {
-  enviar(resultados?: ResultadoHerramienta[]): Promise<Turno>;
+  /** `tiempoMaximoMs` es lo que queda del plazo total; el proveedor no debe superarlo. */
+  enviar(resultados?: ResultadoHerramienta[], tiempoMaximoMs?: number): Promise<Turno>;
 }
 
 export interface Proveedor {
   iniciar(solicitud: SolicitudConversacion): Conversacion;
 }
 
+export type TipoError = "cuota" | "fallo" | "plazo";
+
 export class ErrorProveedor extends Error {
-  readonly tipo: "cuota" | "fallo";
+  readonly tipo: TipoError;
   /** Código HTTP del proveedor, si lo hubo. */
   readonly estado?: number;
 
-  constructor(tipo: "cuota" | "fallo", estado?: number) {
+  constructor(tipo: TipoError, estado?: number) {
     // Sin el mensaje original: podría incluir detalles de la petición.
     super(`Fallo del proveedor de IA (${tipo})`);
     this.name = "ErrorProveedor";

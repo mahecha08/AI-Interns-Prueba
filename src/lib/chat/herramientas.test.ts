@@ -21,8 +21,8 @@ describe("crearEjecutor", () => {
       esError: false,
       resultado: {
         promedio: 833333.33,
-        minimo: { valor: 500_000, inicio: "2026-02-01T10:05:00-05:00" },
-        maximo: { valor: 1_000_000, inicio: "2026-02-01T10:00:00-05:00" },
+        minimo: { valor: 500_000, intervaloDe5MinDesde: "2026-02-01T10:05:00-05:00" },
+        maximo: { valor: 1_000_000, intervaloDe5MinDesde: "2026-02-01T10:00:00-05:00" },
         muestras: 3,
         primerDia: "2026-02-01",
         ultimoDia: "2026-02-01",
@@ -52,6 +52,32 @@ describe("crearEjecutor", () => {
       huecos: [{ ultimoDatoAntes: "2026-02-01T10:05:00-05:00" }],
     });
   });
+
+  it("marca las caídas del cierre nocturno y permite excluirlas", () => {
+    const conCierre = crearEjecutor([
+      punto("23:55:00", 1_000_000),
+      punto("00:00:00", 400_000, "02"),
+      punto("00:05:00", 200_000, "02"),
+      punto("00:10:00", 160_000, "02"),
+    ]);
+    expect(conCierre("mayores_caidas", {}).resultado).toMatchObject({
+      total: 3,
+      caidas: [{ cierreNocturno: true }, { cierreNocturno: true }, { cierreNocturno: false }],
+    });
+    expect(
+      conCierre("mayores_caidas", { excluirCierreNocturno: true, limite: 1 }).resultado,
+    ).toMatchObject({ total: 1, caidas: [{ porcentaje: 20, cierreNocturno: false }] });
+    expect(conCierre("mayores_caidas", { excluirCierreNocturno: "si" }).esError).toBe(true);
+  });
+
+  it.each([{ desde: "2026-03-01" }, { hasta: "2026-01-31" }])(
+    "huecos fuera del rango de datos no informa cero huecos: %j",
+    (rango) => {
+      expect(ejecutar("huecos", rango).resultado).toEqual(
+        ejecutar("resumen_rango", rango).resultado,
+      );
+    },
+  );
 
   it("indica cuando no hay datos en el rango", () => {
     for (const nombre of ["resumen_rango", "perfil_por_hora", "promedio_por_dia", "mayores_caidas"]) {

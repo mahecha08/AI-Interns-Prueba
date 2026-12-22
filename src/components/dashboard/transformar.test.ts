@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   acotarRango,
-  esCierreNocturno,
   etiquetaDeTiempo,
   perfilDe24Horas,
   rangoDeDatos,
@@ -114,14 +113,5 @@ describe("perfilDe24Horas", () => {
     expect(perfil).toHaveLength(24);
     expect(perfil[7]).toEqual({ hora: "07", promedio: 10 });
     expect(perfil[3]).toEqual({ hora: "03", promedio: null });
-  });
-});
-
-describe("esCierreNocturno", () => {
-  it("marca las caídas en el intervalo de las 00:00 y las 00:05", () => {
-    expect(esCierreNocturno("2026-02-02T00:05:00-05:00")).toBe(true);
-    expect(esCierreNocturno("2026-02-02T00:00:00-05:00")).toBe(true);
-    expect(esCierreNocturno("2026-02-02T00:10:00-05:00")).toBe(false);
-    expect(esCierreNocturno("2026-02-02T12:05:00-05:00")).toBe(false);
   });
 });
