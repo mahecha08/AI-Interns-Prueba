@@ -7,10 +7,10 @@ Qué se hizo en cada paso, cómo funciona y cómo probarlo.
 ```
 src/
   app/            Páginas y rutas de la aplicación web (Next.js)
-  components/     Componentes del dashboard y del chat (pendiente)
+  components/     Componentes del dashboard y del chat
   lib/
     availability/ Lógica de datos y sus pruebas, sin React
-    chat/         Chatbot y herramientas (pendiente)
+    chat/         Chatbot y herramientas
 scripts/          build-dataset.ts: convierte los CSV
 data/
   raw/            CSV originales, solo en tu equipo (no se suben)
@@ -59,7 +59,7 @@ Genera los datos (necesita los CSV en `data/raw/`):
 npm run build:data
 ```
 
-Corre las 29 pruebas:
+Corre las pruebas:
 
 ```powershell
 npm test
@@ -69,4 +69,11 @@ npm test
 npm run dev
 ```
 
-En http://localhost:3000 todavía se ve la página de ejemplo, porque el dashboard aún no existe.
+En http://localhost:3000 se ven el dashboard y el chat.
+
+## Dashboard y chatbot
+
+7. **Indicadores.** Intervalos de 5 minutos, resumen, perfil por hora, promedio por día y caídas (`src/lib/availability/`).
+8. **Dashboard** (`src/components/dashboard/`). El servidor envía solo los intervalos al navegador.
+9. **Chatbot** (`src/lib/chat/`). Gemini elige una función, el servidor la calcula y Gemini redacta la respuesta.
+10. **Cambio de modelo.** `gemini-3.8-flash` y `gemini-3.6-flash` fallaron en las pruebas reales (error 503 o más de 30 segundos). `gemini-3.5-flash-lite` respondió bien en unos 6 segundos y sus cifras coinciden con el dashboard.

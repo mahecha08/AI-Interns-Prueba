@@ -66,7 +66,7 @@ Este documento explica qué tecnologías usamos, por qué y qué alternativas de
 - *API de Claude de Anthropic:* requiere saldo prepagado. Dejamos la interfaz lista por si después se puede pagar.
 - *Groq:* tiene nivel gratuito, pero las fuentes consultadas dan límites contradictorios y algunos modelos gratuitos ya se retiraron. Es menos estable para una entrega.
 
-**Pendiente de verificar en la fase del chatbot:** los nombres exactos de modelos y los límites del nivel gratuito, revisando la documentación oficial antes de codificar.
+**Modelo:** `gemini-3.5-flash-lite` (configurable con `GEMINI_MODEL`). Los modelos `3.8-flash` y `3.6-flash` fallaron en las pruebas reales. En el nivel gratuito, Google usa el contenido para mejorar sus productos.
 
 **Clave:** `GEMINI_API_KEY`, que se obtiene en Google AI Studio con una cuenta de Google.
 

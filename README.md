@@ -2,20 +2,42 @@
 
 Aplicación web con dos partes:
 
-1. **Dashboard** para explorar el histórico de disponibilidad de tiendas (gráficos, métricas clave y filtros por fecha).
-2. **Chatbot semántico** que responde preguntas sobre los datos que muestra el dashboard.
+1. **Dashboard:** métricas, serie de tiempo, perfil por hora, promedio por día, mayores caídas y filtro por fecha.
+2. **Chatbot:** responde preguntas sobre esos datos usando Gemini y funciones que calculan en el servidor.
 
-## Arquitectura planeada
+## Cómo ejecutarlo
 
-- **Aplicación:** Next.js + TypeScript (frontend y rutas de API en un solo proyecto), gráficos con Recharts.
-- **Datos:** un script de construcción convierte los 201 archivos CSV en formato ancho en un único JSON normalizado (`timestamp`, `value`), eliminando duplicados y ordenando por tiempo.
-- **Chatbot:** API de Claude con tool use. El modelo llama funciones del lado del servidor (por ejemplo `get_stats`, `get_hourly_profile`, `find_drops`, `get_gaps`) sobre el conjunto de datos, en lugar de recibir filas crudas.
-- **Despliegue:** Vercel, conectado a este repositorio. La clave de API se configura como variable de entorno del servidor.
+```bash
+npm install
+npm run dev
+```
 
-## Estado
+El chat necesita un archivo `.env.local` con una clave gratuita de Google AI Studio:
 
-Fase de planeación. La implementación empieza después del paso de preparación de datos.
+```
+GEMINI_API_KEY=tu_clave
+# Opcional; por defecto gemini-3.5-flash-lite
+GEMINI_MODEL=
+```
 
-## Notas sobre los datos
+El archivo `.env.local` nunca se sube al repositorio.
 
-La fuente es una sola métrica agregada (`synthetic_monitoring_visible_stores`) muestreada cada 10 segundos, sin identificadores por tienda. Cubre del 2026-02-01 al 2026-02-11 (GMT-5), con huecos recurrentes aproximadamente entre las 00:00 y las 06:11.
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Pruebas |
+| `npm run lint` | Revisión de código |
+| `npm run build` | Compilación de producción |
+| `npm run build:data` | Regenera `data/availability.json` desde `data/raw/` |
+
+## Documentación
+
+- [Ruta y arquitectura](docs/plan.md)
+- [Decisiones técnicas](docs/decisiones-tecnicas.md)
+- [Qué contienen los datos](docs/datos.md)
+- [Bitácora](docs/bitacora.md)
+
+## Límites de los datos
+
+Es una métrica agregada del 1 al 11 de febrero de 2026: no hay detalle por tienda, la unidad no está confirmada y hay huecos, sobre todo de madrugada.
