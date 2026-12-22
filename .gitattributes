@@ -1,2 +1,2 @@
-# Store text files with LF line endings in the repository
+# Guardar los archivos de texto con fin de línea LF en el repositorio
 * text=auto eol=lf
