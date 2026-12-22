@@ -1,0 +1,91 @@
+# Decisiones técnicas
+
+Este documento explica qué tecnologías usamos, por qué y qué alternativas descartamos. Se actualiza en cada fase del proyecto.
+
+## Contexto
+
+- **Prueba:** dashboard de disponibilidad de tiendas y un chatbot que responde preguntas sobre sus datos.
+- **Datos:** 201 archivos CSV en formato ancho, con una sola métrica agregada (`synthetic_monitoring_visible_stores`) muestreada cada 10 segundos, del 1 al 11 de febrero de 2026 (GMT-5).
+- **Tiempo:** 2 horas, trabajo individual.
+
+## 1. Next.js + TypeScript
+
+**Qué es:** Next.js es un framework de React que incluye renderizado en servidor, rutas de API y despliegue. TypeScript agrega tipos a JavaScript.
+
+**Por qué:**
+- Un solo proyecto para la interfaz, las rutas de API y el chatbot. Hay un repositorio y un despliegue.
+- Vercel despliega Next.js sin configuración adicional.
+- TypeScript detecta errores en la forma de los datos y de las respuestas del modelo antes de ejecutar la app.
+
+**Alternativas descartadas:**
+- *Python + Streamlit:* arranca rápido para dashboards, pero el chatbot y el despliegue en Vercel son menos directos, y la prueba pide una aplicación web.
+- *Vite + React con un backend aparte:* obliga a dos despliegues y a coordinar dos proyectos.
+
+## 2. Recharts
+
+**Qué es:** biblioteca de gráficos declarativos para React.
+
+**Por qué:** cada gráfico es un componente de React, así que se integra con los filtros de estado sin código de manipulación del DOM. Basta para series de tiempo y barras.
+
+## 3. Vitest
+
+**Qué es:** herramienta de pruebas compatible con TypeScript.
+
+**Por qué:** las pruebas corren rápido y no requieren configuración adicional. Las usamos para la lógica de datos, que es la parte donde un error cambia los números que muestra el dashboard.
+
+## 4. Datos: JSON procesado, no CSV en tiempo de ejecución
+
+**Decisión:** un script de construcción convierte los CSV en un único `data/availability.json` con filas `timestamp` y `value`.
+
+**Por qué:**
+- Unos 67 mil puntos caben en memoria del servidor.
+- El script es reproducible y tiene pruebas de conteo y de duplicados.
+- Los CSV crudos no se suben al repositorio.
+
+## 5. Chatbot con herramientas, no con todos los datos en el prompt
+
+**Decisión:** el modelo de Claude llama a funciones (por ejemplo `get_stats`, `get_hourly_profile`, `find_drops`, `get_gaps`) que calculan sobre el JSON en el servidor.
+
+**Por qué:**
+- Un modelo no calcula con fiabilidad sobre 67 mil números que van en el texto. Las funciones sí.
+- Las respuestas se pueden verificar, porque cada cifra sale de un cálculo.
+- El contexto es pequeño, así que cuesta menos.
+
+**Tradeoff:** hay más código, porque cada herramienta necesita definición, validación y pruebas.
+
+## 6. Clave de API solo en el servidor
+
+**Decisión:** la clave `ANTHROPIC_API_KEY` vive en `.env.local` en tu equipo y en las variables de entorno de Vercel en producción.
+
+**Por qué:** cualquier valor que llegue al navegador es público. Next.js solo expone al cliente las variables con prefijo `NEXT_PUBLIC_`, así que la clave no lleva ese prefijo.
+
+**Regla:** `.env.local` está en `.gitignore` y nunca se sube al repositorio. Si una clave se comparte en un chat o en un commit, se revoca y se crea otra.
+
+## 7. Despliegue en Vercel desde GitHub
+
+**Decisión:** Vercel observa la rama `main` del repositorio y despliega cada push.
+
+**Por qué:** no mantenemos un servidor propio, el despliegue es automático y el plan gratuito basta para la prueba.
+
+## 8. Arquitectura por capas
+
+- `lib/availability/`: lógica pura de datos (cargar, limpiar, agregar, detectar caídas y huecos). No depende de React ni de la API.
+- `app/`: páginas y componentes que muestran los datos.
+- `app/api/chat/`: ruta delgada que valida la entrada y llama al servicio del chatbot.
+- `lib/chat/`: definición de herramientas y bucle de llamadas al modelo.
+
+**Por qué:** la lógica pura se prueba sin levantar la app, y cada cambio queda localizado en una capa.
+
+## 9. Flujo de trabajo
+
+- Commits pequeños en español, con prefijos de Conventional Commits (`feat`, `fix`, `docs`, `chore`).
+- Agentes: `explore` (Haiku, solo lectura) para mapear el proyecto, `code-writer` (Sonnet) para implementar cambios acotados y `heavy-tasks` (Opus) para problemas difíciles.
+
+**Por qué:** la historia de commits muestra cómo se construyó el proyecto, y cada cambio se puede revisar por separado.
+
+## Limitaciones de los datos
+
+- Los datos son una métrica agregada, no el estado online/offline de cada tienda. No hay identificadores de tienda.
+- La unidad de la métrica no está confirmada. Los valores llegan a 6.198.472.
+- Hay huecos recurrentes entre aproximadamente las 00:00 y las 06:11. Son ausencia de datos, no cero tiendas.
+- Hay 1.987 puntos repetidos entre archivos, sin valores contradictorios.
