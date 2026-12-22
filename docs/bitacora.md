@@ -77,3 +77,4 @@ En http://localhost:3000 se ven el dashboard y el chat.
 8. **Dashboard** (`src/components/dashboard/`). El servidor envía solo los intervalos al navegador.
 9. **Chatbot** (`src/lib/chat/`). Gemini elige una función, el servidor la calcula y Gemini redacta la respuesta.
 10. **Cambio de modelo.** `gemini-3.8-flash` y `gemini-3.6-flash` fallaron en las pruebas reales (error 503 o más de 30 segundos). `gemini-3.5-flash-lite` respondió bien en unos 6 segundos y sus cifras coinciden con el dashboard.
+11. **Revisión de seguridad y calidad** (agente `heavy-tasks`). No encontró la clave expuesta. Se corrigió: un plazo total de 50 segundos en el chat (Vercel corta a los 60), la hora de máximos y mínimos (ahora se presenta como intervalo de 5 minutos), la marca de cierre nocturno en las caídas y la respuesta para fechas sin datos. Pendiente en el despliegue: limitar las peticiones a `/api/chat` para que nadie agote la cuota gratuita.
