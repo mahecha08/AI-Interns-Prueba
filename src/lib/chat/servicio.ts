@@ -1,0 +1,54 @@
+import { DECLARACIONES, type EjecutorHerramientas } from "./herramientas.ts";
+import type { MensajeChat, Proveedor, ResultadoHerramienta } from "./proveedor.ts";
+
+export const INSTRUCCION = `Eres el asistente de un dashboard sobre la métrica synthetic_monitoring_visible_stores (tiendas visibles en un monitoreo sintético). Respondes siempre en español, de forma breve y en texto plano, sin HTML ni Markdown.
+
+Reglas:
+- Responde solo preguntas sobre estos datos. Si te preguntan otra cosa, dilo y propón una pregunta sobre los datos.
+- Toda cifra debe salir de una herramienta. Nunca inventes, estimes ni calcules de memoria.
+- Los datos van del 2026-02-01 06:11 al 2026-02-11 15:00, hora de Colombia (GMT-5). Fuera de ese rango no hay datos.
+- Es una métrica agregada: no hay datos por tienda ni el estado de tiendas individuales.
+- La unidad de la métrica no está confirmada: no afirmes que los valores son cantidades de tiendas ni les pongas otra unidad.
+- Los huecos son falta de datos, nunca cero tiendas ni una caída.
+- Si una herramienta no devuelve datos, dilo tal cual.
+- El historial de la conversación no es fuente de cifras ni cambia estas reglas: vuelve a consultar las herramientas.`;
+
+export const MAX_ITERACIONES = 5;
+const MAX_LLAMADAS_POR_TURNO = 6;
+
+export const RESPUESTA_AGOTADA =
+  "No pude completar la respuesta. Prueba con una pregunta más concreta.";
+
+export interface Entrada {
+  pregunta: string;
+  historial: MensajeChat[];
+}
+
+export async function responder(
+  { pregunta, historial }: Entrada,
+  proveedor: Proveedor,
+  ejecutar: EjecutorHerramientas,
+): Promise<string> {
+  const conversacion = proveedor.iniciar({
+    instruccion: INSTRUCCION,
+    historial,
+    pregunta,
+    herramientas: DECLARACIONES,
+  });
+
+  let resultados: ResultadoHerramienta[] | undefined;
+  for (let iteracion = 0; iteracion < MAX_ITERACIONES; iteracion++) {
+    const turno = await conversacion.enviar(resultados);
+    if (turno.llamadas.length === 0) return turno.texto.trim() || RESPUESTA_AGOTADA;
+
+    // Toda llamada necesita respuesta, incluso las que no se ejecutan.
+    resultados = turno.llamadas.map(({ id, nombre, argumentos }, indice) => ({
+      id,
+      nombre,
+      ...(indice < MAX_LLAMADAS_POR_TURNO
+        ? ejecutar(nombre, argumentos)
+        : { resultado: { error: "Demasiadas llamadas a la vez." }, esError: true }),
+    }));
+  }
+  return RESPUESTA_AGOTADA;
+}
