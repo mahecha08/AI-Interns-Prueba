@@ -2,12 +2,14 @@
   "name": "ai-interns-prueba",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "build:data": "node scripts/build-dataset.ts"
   },
   "dependencies": {
     "next": "16.5.3",
