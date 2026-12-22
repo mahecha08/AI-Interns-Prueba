@@ -7,6 +7,7 @@ Este documento explica qué tecnologías usamos, por qué y qué alternativas de
 - **Prueba:** dashboard de disponibilidad de tiendas y un chatbot que responde preguntas sobre sus datos.
 - **Datos:** 201 archivos CSV en formato ancho, con una sola métrica agregada (`synthetic_monitoring_visible_stores`) muestreada cada 10 segundos, del 1 al 11 de febrero de 2026 (GMT-5).
 - **Tiempo:** 2 horas, trabajo individual.
+- **Restricción de costo:** todo el proyecto debe funcionar sin pagar. Por eso no usamos la API de pago de Anthropic.
 
 ## 1. Next.js + TypeScript
 
@@ -44,7 +45,7 @@ Este documento explica qué tecnologías usamos, por qué y qué alternativas de
 
 ## 5. Chatbot con herramientas, no con todos los datos en el prompt
 
-**Decisión:** el modelo de Claude llama a funciones (por ejemplo `get_stats`, `get_hourly_profile`, `find_drops`, `get_gaps`) que calculan sobre el JSON en el servidor.
+**Decisión:** el modelo llama a funciones (por ejemplo `get_stats`, `get_hourly_profile`, `find_drops`, `get_gaps`) que calculan sobre el JSON en el servidor.
 
 **Por qué:**
 - Un modelo no calcula con fiabilidad sobre 67 mil números que van en el texto. Las funciones sí.
@@ -53,30 +54,46 @@ Este documento explica qué tecnologías usamos, por qué y qué alternativas de
 
 **Tradeoff:** hay más código, porque cada herramienta necesita definición, validación y pruebas.
 
-## 6. Clave de API solo en el servidor
+## 6. Proveedor de IA: Gemini API (nivel gratuito)
 
-**Decisión:** la clave `ANTHROPIC_API_KEY` vive en `.env.local` en tu equipo y en las variables de entorno de Vercel en producción.
+**Decisión:** usamos la API de Gemini de Google con su nivel gratuito, mediante una interfaz propia (`lib/chat/provider.ts`). El resto del código no conoce al proveedor, así que cambiarlo es cuestión de una implementación nueva.
+
+**Por qué:**
+- La documentación oficial de facturación indica que las cuentas nuevas empiezan en el nivel gratuito. Para pasar al nivel de pago sí hay que vincular facturación y prepagar. No pide tarjeta para empezar.
+- La documentación oficial de Gemini describe llamadas a funciones (*function calling*), que es lo que necesita la decisión 5.
+
+**Alternativas descartadas:**
+- *API de Claude de Anthropic:* requiere saldo prepagado. Dejamos la interfaz lista por si después se puede pagar.
+- *Groq:* tiene nivel gratuito, pero las fuentes consultadas dan límites contradictorios y algunos modelos gratuitos ya se retiraron. Es menos estable para una entrega.
+
+**Pendiente de verificar en la fase del chatbot:** los nombres exactos de modelos y los límites del nivel gratuito, revisando la documentación oficial antes de codificar.
+
+**Clave:** `GEMINI_API_KEY`, que se obtiene en Google AI Studio con una cuenta de Google.
+
+## 7. Clave de API solo en el servidor
+
+**Decisión:** la clave vive en `.env.local` en tu equipo y en las variables de entorno de Vercel en producción.
 
 **Por qué:** cualquier valor que llegue al navegador es público. Next.js solo expone al cliente las variables con prefijo `NEXT_PUBLIC_`, así que la clave no lleva ese prefijo.
 
 **Regla:** `.env.local` está en `.gitignore` y nunca se sube al repositorio. Si una clave se comparte en un chat o en un commit, se revoca y se crea otra.
 
-## 7. Despliegue en Vercel desde GitHub
+## 8. Despliegue en Vercel desde GitHub
 
 **Decisión:** Vercel observa la rama `main` del repositorio y despliega cada push.
 
 **Por qué:** no mantenemos un servidor propio, el despliegue es automático y el plan gratuito basta para la prueba.
 
-## 8. Arquitectura por capas
+## 9. Arquitectura por capas
 
 - `lib/availability/`: lógica pura de datos (cargar, limpiar, agregar, detectar caídas y huecos). No depende de React ni de la API.
 - `app/`: páginas y componentes que muestran los datos.
 - `app/api/chat/`: ruta delgada que valida la entrada y llama al servicio del chatbot.
-- `lib/chat/`: definición de herramientas y bucle de llamadas al modelo.
+- `lib/chat/`: definición de herramientas, interfaz del proveedor y bucle de llamadas al modelo.
 
 **Por qué:** la lógica pura se prueba sin levantar la app, y cada cambio queda localizado en una capa.
 
-## 9. Flujo de trabajo
+## 10. Flujo de trabajo
 
 - Commits pequeños en español, con prefijos de Conventional Commits (`feat`, `fix`, `docs`, `chore`).
 - Agentes: `explore` (Haiku, solo lectura) para mapear el proyecto, `code-writer` (Sonnet) para implementar cambios acotados y `heavy-tasks` (Opus) para problemas difíciles.
