@@ -56,7 +56,7 @@ Este documento explica qué tecnologías usamos, por qué y qué alternativas de
 
 ## 6. Proveedor de IA: Gemini API (nivel gratuito)
 
-**Decisión:** usamos la API de Gemini de Google con su nivel gratuito, mediante una interfaz propia (`lib/chat/provider.ts`). El resto del código no conoce al proveedor, así que cambiarlo es cuestión de una implementación nueva.
+**Decisión:** usamos la API de Gemini de Google con su nivel gratuito, mediante una interfaz propia (`src/lib/chat/provider.ts`). El resto del código no conoce al proveedor, así que cambiarlo es cuestión de una implementación nueva.
 
 **Por qué:**
 - La documentación oficial de facturación indica que las cuentas nuevas empiezan en el nivel gratuito. Para pasar al nivel de pago sí hay que vincular facturación y prepagar. No pide tarjeta para empezar.
@@ -86,10 +86,10 @@ Este documento explica qué tecnologías usamos, por qué y qué alternativas de
 
 ## 9. Arquitectura por capas
 
-- `lib/availability/`: lógica pura de datos (cargar, limpiar, agregar, detectar caídas y huecos). No depende de React ni de la API.
-- `app/`: páginas y componentes que muestran los datos.
-- `app/api/chat/`: ruta delgada que valida la entrada y llama al servicio del chatbot.
-- `lib/chat/`: definición de herramientas, interfaz del proveedor y bucle de llamadas al modelo.
+- `src/lib/availability/`: lógica pura de datos (cargar, limpiar, agregar, detectar caídas y huecos). No depende de React ni de la API.
+- `src/app/`: páginas y componentes que muestran los datos.
+- `src/app/api/chat/`: ruta delgada que valida la entrada y llama al servicio del chatbot.
+- `src/lib/chat/`: definición de herramientas, interfaz del proveedor y bucle de llamadas al modelo.
 
 **Por qué:** la lógica pura se prueba sin levantar la app, y cada cambio queda localizado en una capa.
 
