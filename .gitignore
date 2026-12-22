@@ -1,0 +1,26 @@
+# Materiales de la prueba (no forman parte del entregable)
+*.zip
+*.pdf
+
+# Exportaciones CSV crudas; el conjunto procesado lo genera el script de construcción
+AVAILABILITY-data*.csv
+
+# Configuración local de Claude Code y definiciones de agentes (no forman parte del entregable)
+.claude/
+
+# Dependencias y salida de compilación
+node_modules/
+.next/
+out/
+dist/
+
+# Secretos: nunca subir claves reales
+.env
+.env.*
+!.env.example
+
+# Sistema operativo y editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
