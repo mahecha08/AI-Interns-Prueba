@@ -45,7 +45,7 @@ Este documento explica qué tecnologías usamos, por qué y qué alternativas de
 
 ## 5. Chatbot con herramientas, no con todos los datos en el prompt
 
-**Decisión:** el modelo llama a funciones (por ejemplo `get_stats`, `get_hourly_profile`, `find_drops`, `get_gaps`) que calculan sobre el JSON en el servidor.
+**Decisión:** el modelo llama a funciones (`resumen_rango`, `perfil_por_hora`, `promedio_por_dia`, `mayores_caidas` y `huecos`) que calculan sobre el JSON en el servidor.
 
 **Por qué:**
 - Un modelo no calcula con fiabilidad sobre 67 mil números que van en el texto. Las funciones sí.

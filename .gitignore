@@ -34,3 +34,6 @@ Thumbs.db
 
 # CSV originales extraídos del zip
 data/raw/
+
+# Material personal de la entrega (guía de estudio, prompt, zip y PDF)
+materiales/
